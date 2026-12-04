@@ -25,7 +25,7 @@ next_day = [
   "-sr",
   '''n=$1; if ! ((n)); then n=1; while [[ -e data/puzzles/${(l:2::0:)n}.md && "$(tail -n 1 data/puzzles/${(l:2::0:)n}.md)" == \#* ]]; do ((n++)); done; fi;
   echo Day $n;
-  src=src/bin/${(l:2::0:)n}.rs; [[ ! -e $src ]] && cargo scaffold $n --download; cargo read $n | $PAGER && code -a . $src data/puzzles/${(l:2::0:)n}.md data/inputs/${(l:2::0:)n}.txt'''
+  src=src/bin/${(l:2::0:)n}.rs; if [[ ! -e $src ]]; then cargo scaffold $n --download || exit 1; fi; cargo read $n | $PAGER && code -a . $src data/puzzles/${(l:2::0:)n}.md data/inputs/${(l:2::0:)n}.txt'''
 ]
 
 submit_p1 = [
@@ -47,6 +47,35 @@ submit_p2 = [
   cargo solve $n --submit 2 | tee /dev/tty | grep -q "right answer!" &&
   cargo get $n -P &&
   ex -sc '$d|x' data/puzzles/${(l:2::0:)n}.md && echo \#complete >> data/puzzles/${(l:2::0:)n}.md && cargo next_day'''
+]
+
+"@submit_all" = [
+  "exec",
+  "SHELL=zsh",
+  "-s",
+  '''for f in src/bin/[0-9][0-9].rs(N); do
+    dd=${f:t:r}
+    n=$((10#$dd))
+    [[ -s data/inputs/${dd}.txt ]] || continue
+    echo "=== Day $n ==="
+    for part in 1 2; do
+      out=$(cargo solve $n --release --submit $part 2>&1)
+      printf '%s\n' "$out"
+      if printf '%s\n' "$out" | grep -q "right answer!"; then
+        if (( part == 1 )); then
+          cargo get $n -P
+        else
+          cargo get $n -P &&
+          ex -sc '$d|x' data/puzzles/${dd}.md && echo \#complete >> data/puzzles/${dd}.md
+        fi
+        sleep 5
+      elif printf '%s\n' "$out" | grep -qi "already complete"; then
+        :
+      elif printf '%s\n' "$out" | grep -qi "too recently\|not the right answer"; then
+        sleep 45
+      fi
+    done
+  done'''
 ]
 
 "@refresh" = [
